@@ -23,12 +23,12 @@ rest_command:
 
 ```yaml
 alias: Ingest Shelly Switch Event
-trigger:
-  - platform: state
-    entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
-action:
-  - service: rest_command.ingest_dehumidifier_event
-    data:
+triggers:
+  - entity_id:
+      - switch.basement_shelly1pmg4_ccba97eb26d8
+    trigger: state
+actions:
+  - data:
       eventtype: DEHUMIDIFIER
       payload:
         entity_id: "{{ trigger.entity_id if trigger.entity_id is defined else null }}"
@@ -48,16 +48,15 @@ action:
         to_attributes: >-
           {{ trigger.to_state.attributes if trigger.to_state is defined else {}
           }}
-        energy_reading: "{{ states('sensor.shellyplus1pm_fce8c0fdc4e0_switch_0_energy') }}"
+        energy_reading: "{{ states('sensor.shelly1pmg4_ccba97eb26d8_energy') }}"
         energy_unit: >-
-          {{ state_attr('sensor.shellyplus1pm_fce8c0fdc4e0_switch_0_energy',
+          {{ state_attr('sensor.shelly1pmg4_ccba97eb26d8_energy',
           'unit_of_measurement') }}
         humidity_reading: "{{ states('sensor.atc_3d2f_humidity') }}"
-        humidity_unit: >-
-          {{ state_attr('sensor.atc_3d2f_humidity', 'unit_of_measurement') }}
+        humidity_unit: "{{ state_attr('sensor.atc_3d2f_humidity', 'unit_of_measurement') }}"
         temperature_reading: "{{ states('sensor.atc_3d2f_temperature') }}"
-        temperature_unit: >-
-          {{ state_attr('sensor.atc_3d2f_temperature', 'unit_of_measurement') }}
+        temperature_unit: "{{ state_attr('sensor.atc_3d2f_temperature', 'unit_of_measurement') }}"
+    action: rest_command.ingest_dehumidifier_event
 ```
 
 sensor.atc_3d2f_humidity
@@ -66,7 +65,6 @@ sensor.atc_3d2f_temperature
 ## Dehumidifier automation
 
 ```yaml
-id: '1755149648051'
 alias: Dehumidifier Control by Humidity
 description: Turns Shelly-powered dehumidifier on/off depending on humidity threshold
 triggers:
@@ -83,17 +81,17 @@ actions:
           - action: switch.turn_on
             data: {}
             target:
-              entity_id: switch.shelly1pmg4_ccba97eb26d8
+              entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
           - wait_for_trigger:
               - value_template: |
                   {{ states('sensor.atc_3d2f_humidity') | float <
                      (states('input_number.humidity_threshold') | float * 0.95) }}
                 trigger: template
-            timeout: '12:00:00'
+            timeout: "12:00:00"
           - action: switch.turn_off
             data: {}
             target:
-              entity_id: switch.shelly1pmg4_ccba97eb26d8
+              entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
     default: []
 mode: restart
 ```
@@ -102,17 +100,17 @@ mode: restart
 
 ```yaml
 alias: Entfeuchter deaktivieren/aktivieren
-description: Toggle automation on/off with button - first press disables for 1h, second press re-enables immediately
-trigger:
-  - platform: device
-    device_id: 3fcf21ef88090c2c5ea06102f9b1a157
-    domain: shelly
-    type: single_push
-    subtype: button1
-condition: []
-action:
+description: >-
+  Toggle automation on/off with button - first press disables for 1h, second
+  press re-enables immediately
+triggers:
+  - trigger: state
+    entity_id: event.basement_shelly1pmg4_ccba97eb26d8_input
+conditions:
+  - condition: template
+    value_template: "{{ trigger.to_state.attributes.event_type == 'single_push' }}"
+actions:
   - choose:
-      # If automation is currently ON, disable it
       - conditions:
           - condition: state
             entity_id: automation.dehumidifier_control_by_humidity
@@ -122,29 +120,30 @@ action:
             domain: mobile_app
             type: notify
             message: Entfeuchter deaktiviert für 1 Stunde
-          - service: automation.turn_off
-            entity_id: automation.dehumidifier_control_by_humidity
-          # Turn off dehumidifier if it's currently running
-          - service: switch.turn_off
-            entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
+          - entity_id: automation.dehumidifier_control_by_humidity
+            action: automation.turn_off
+          - action: switch.turn_off
+            data: {}
+            target:
+              entity_id: switch.shelly1pmg4_ccba97eb26d8
           - delay: "01:00:00"
-          - service: automation.turn_on
-            entity_id: automation.dehumidifier_control_by_humidity
+          - entity_id: automation.dehumidifier_control_by_humidity
+            action: automation.turn_on
           - device_id: 4e28b102c6aa05bcd16ed2d8cbee2f33
             domain: mobile_app
             type: notify
             message: Entfeuchter automatisch aktiviert
-      # If automation is currently OFF, enable it immediately
       - conditions:
           - condition: state
             entity_id: automation.dehumidifier_control_by_humidity
             state: "off"
         sequence:
-          - service: automation.turn_on
-            entity_id: automation.dehumidifier_control_by_humidity
-          # Turn off switch if button accidentally turned it on
-          - service: switch.turn_off
-            entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
+          - entity_id: automation.dehumidifier_control_by_humidity
+            action: automation.turn_on
+          - action: switch.turn_off
+            data: {}
+            target:
+              entity_id: switch.shelly1pmg4_ccba97eb26d8
           - device_id: 4e28b102c6aa05bcd16ed2d8cbee2f33
             domain: mobile_app
             type: notify
@@ -157,18 +156,19 @@ mode: restart
 
 ```yaml
 alias: Ingest Dehumidifier Automation State Event
-trigger:
-  - platform: state
-    entity_id: automation.dehumidifier_control_by_humidity
+description: ""
+mode: queued
+triggers:
+  - entity_id: automation.dehumidifier_control_by_humidity
     to: "on"
     id: automation_enabled
-  - platform: state
-    entity_id: automation.dehumidifier_control_by_humidity
+    trigger: state
+  - entity_id: automation.dehumidifier_control_by_humidity
     to: "off"
     id: automation_disabled
-action:
-  - service: rest_command.ingest_dehumidifier_event
-    data:
+    trigger: state
+actions:
+  - data:
       eventtype: DEHUMIDIFIER_AUTOMATION
       payload:
         entity_id: "{{ trigger.entity_id }}"
@@ -177,6 +177,6 @@ action:
         from_last_changed: "{{ trigger.from_state.last_changed.isoformat() }}"
         to_last_changed: "{{ trigger.to_state.last_changed.isoformat() }}"
         trigger_id: "{{ trigger.id }}"
-        automation_name: "Dehumidifier Control by Humidity"
-mode: queued
+        automation_name: Dehumidifier Control by Humidity
+    action: rest_command.ingest_dehumidifier_event
 ```
