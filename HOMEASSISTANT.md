@@ -1,8 +1,6 @@
 # Homeassistant Configs
 
-
 ## REST command
-
 
 ```yaml
 rest_command:
@@ -27,7 +25,7 @@ rest_command:
 alias: Ingest Shelly Switch Event
 trigger:
   - platform: state
-    entity_id: switch.shellyplus1pm_fce8c0fdc4e0_switch_0
+    entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
 action:
   - service: rest_command.ingest_dehumidifier_event
     data:
@@ -67,14 +65,14 @@ sensor.atc_3d2f_temperature
 
 ## Dehumidifier automation
 
-
 ```yaml
+id: '1755149648051'
 alias: Dehumidifier Control by Humidity
 description: Turns Shelly-powered dehumidifier on/off depending on humidity threshold
-trigger:
-  - platform: state
-    entity_id: sensor.atc_3d2f_humidity
-action:
+triggers:
+  - entity_id: sensor.atc_3d2f_humidity
+    trigger: state
+actions:
   - choose:
       - conditions:
           - condition: template
@@ -82,18 +80,22 @@ action:
               {{ states('sensor.atc_3d2f_humidity') | float >
                  states('input_number.humidity_threshold') | float }}
         sequence:
-          - service: switch.turn_on
-            entity_id: switch.shellyplus1pm_fce8c0fdc4e0_switch_0
+          - action: switch.turn_on
+            data: {}
+            target:
+              entity_id: switch.shelly1pmg4_ccba97eb26d8
           - wait_for_trigger:
-              - platform: template
-                value_template: |
+              - value_template: |
                   {{ states('sensor.atc_3d2f_humidity') | float <
                      (states('input_number.humidity_threshold') | float * 0.95) }}
-            timeout: "12:00:00"
-          - service: switch.turn_off
-            entity_id: switch.shellyplus1pm_fce8c0fdc4e0_switch_0
+                trigger: template
+            timeout: '12:00:00'
+          - action: switch.turn_off
+            data: {}
+            target:
+              entity_id: switch.shelly1pmg4_ccba97eb26d8
     default: []
-mode: single
+mode: restart
 ```
 
 ## Deactivate Dehumidifier automation
@@ -124,7 +126,7 @@ action:
             entity_id: automation.dehumidifier_control_by_humidity
           # Turn off dehumidifier if it's currently running
           - service: switch.turn_off
-            entity_id: switch.shellyplus1pm_fce8c0fdc4e0_switch_0
+            entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
           - delay: "01:00:00"
           - service: automation.turn_on
             entity_id: automation.dehumidifier_control_by_humidity
@@ -142,7 +144,7 @@ action:
             entity_id: automation.dehumidifier_control_by_humidity
           # Turn off switch if button accidentally turned it on
           - service: switch.turn_off
-            entity_id: switch.shellyplus1pm_fce8c0fdc4e0_switch_0
+            entity_id: switch.basement_shelly1pmg4_ccba97eb26d8
           - device_id: 4e28b102c6aa05bcd16ed2d8cbee2f33
             domain: mobile_app
             type: notify

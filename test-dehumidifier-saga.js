@@ -125,7 +125,7 @@ async function simulateDehumidifierSaga() {
       humidity_unit: "%",
       temperature_reading: 22.5,
       temperature_unit: "°C",
-      entity_id: "switch.shellyplus1pm_fce8c0fdc4e0_switch_0",
+      entity_id: "switch.basement_shelly1pmg4_ccba97eb26d8",
       from_attributes: {
         friendly_name: "Dehumidifier",
       },
@@ -196,7 +196,7 @@ async function simulateDehumidifierSaga() {
       humidity_unit: "%",
       temperature_reading: 23.1,
       temperature_unit: "°C",
-      entity_id: "switch.shellyplus1pm_fce8c0fdc4e0_switch_0",
+      entity_id: "switch.basement_shelly1pmg4_ccba97eb26d8",
       from_attributes: {
         friendly_name: "Dehumidifier",
       },

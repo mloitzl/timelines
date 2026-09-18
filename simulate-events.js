@@ -44,7 +44,7 @@ async function simulateDehumidifierCycle() {
     payload: {
       energy_reading: 40.914732,
       energy_unit: "kWh",
-      entity_id: "switch.shellyplus1pm_fce8c0fdc4e0_switch_0",
+      entity_id: "switch.basement_shelly1pmg4_ccba97eb26d8",
       from_attributes: {
         friendly_name: "Dehumidifier",
       },
@@ -77,7 +77,7 @@ async function simulateDehumidifierCycle() {
     payload: {
       energy_reading: 41.32,
       energy_unit: "kWh",
-      entity_id: "switch.shellyplus1pm_fce8c0fdc4e0_switch_0",
+      entity_id: "switch.basement_shelly1pmg4_ccba97eb26d8",
       from_attributes: {
         friendly_name: "Dehumidifier",
       },

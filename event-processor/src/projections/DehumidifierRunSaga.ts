@@ -26,7 +26,7 @@ export class DehumidifierRunSaga implements IProjection {
     }
 
     // Only process state changes for the dehumidifier entity
-    if (entityId !== "switch.shelly1pmg4_ccba97eb26d8_switch_0") {
+    if (entityId !== "switch.basement_shelly1pmg4_ccba97eb26d8") {
       return;
     }
 

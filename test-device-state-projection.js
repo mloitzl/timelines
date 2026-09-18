@@ -111,7 +111,7 @@ async function getDeviceState(entityId) {
 async function testDeviceStateProjection() {
   console.log("🧪 Testing Device State Projection\n");
 
-  const entityId = "switch.shellyplus1pm_fce8c0fdc4e0_switch_0";
+  const entityId = "switch.basement_shelly1pmg4_ccba97eb26d8";
 
   // Test 1: Send event turning device ON
   console.log("📤 Test 1: Sending event - Dehumidifier turning ON");

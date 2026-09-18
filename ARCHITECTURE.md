@@ -728,7 +728,7 @@ const sanitizePayload = (payload: any) => {
 ```typescript
 // Event Processor logs
 [EventProcessor] Processing event: DEHUMIDIFIER (67301234567890abcdef)
-[DeviceStateProjection] Updated device state: switch.shellyplus1pm_fce8c0fdc4e0_switch_0 -> on
+[DeviceStateProjection] Updated device state: switch.basement_shelly1pmg4_ccba97eb26d8 -> on
 ```
 
 **Log Levels:**
