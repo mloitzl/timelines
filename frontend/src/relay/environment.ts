@@ -6,12 +6,16 @@ import {
   Observable,
 } from "relay-runtime";
 import { createClient } from "graphql-ws";
+import type { RequestParameters } from "relay-runtime";
 
-// Use environment variables with fallback to localhost for development
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4000/graphql";
-const WS_URL = import.meta.env.VITE_WS_URL || "ws://localhost:4000/graphql";
+const API_URL = import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "http://localhost:4000/graphql" : "/graphql");
+const WS_URL = import.meta.env.VITE_WS_URL ||
+  (import.meta.env.DEV
+    ? "ws://localhost:4000/graphql"
+    : `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/graphql`);
 
-async function fetchGraphQL(params: any, variables: Record<string, unknown>) {
+async function fetchGraphQL(params: RequestParameters, variables: Record<string, unknown>) {
   const response = await fetch(API_URL, {
     method: "POST",
     headers: {
@@ -43,7 +47,7 @@ const wsClient = createClient({
   },
 });
 
-function subscribeGraphQL(request: any, variables: Record<string, unknown>) {
+function subscribeGraphQL(request: RequestParameters, variables: Record<string, unknown>) {
   return Observable.create((sink) => {
     return wsClient.subscribe(
       {

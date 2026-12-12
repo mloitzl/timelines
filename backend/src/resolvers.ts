@@ -6,7 +6,7 @@ import { context, propagation } from "@opentelemetry/api";
 
 interface IngestEventArgs {
   eventType: string;
-  payload?: string;
+  payload?: unknown;
 }
 
 interface DeviceStateArgs {
@@ -22,6 +22,30 @@ const DEVICE_STATE_CHANGED = "DEVICE_STATE_CHANGED";
 const DEHUMIDIFIER_RUN_CHANGED = "DEHUMIDIFIER_RUN_CHANGED";
 
 export const pubsub = new PubSub();
+
+export async function ingestEvent({ eventType, payload }: IngestEventArgs) {
+  let parsedPayload = payload;
+  if (typeof payload === "string") {
+    try {
+      parsedPayload = JSON.parse(payload);
+    } catch {
+      parsedPayload = payload;
+    }
+  }
+  const event = new Event({
+    eventType,
+    timestamp: new Date().toISOString(),
+    payload: parsedPayload,
+    traceContext: (() => {
+      const carrier: Record<string, string> = {};
+      propagation.inject(context.active(), carrier);
+      return carrier.traceparent;
+    })(),
+  });
+  await event.save();
+  await pubsub.publish(EVENT_INGESTED, { eventIngested: event });
+  return event;
+}
 
 export const resolvers = {
   Query: {
@@ -42,36 +66,7 @@ export const resolvers = {
     },
   },
   Mutation: {
-    ingestEvent: async (
-      _: unknown,
-      { eventType, payload }: IngestEventArgs
-    ) => {
-      console.log("Ingesting event:", { eventType, payload });
-      let parsedPayload: any = payload;
-      if (typeof payload === "string") {
-        try {
-          parsedPayload = JSON.parse(payload);
-        } catch (e) {
-          parsedPayload = payload; // fallback to string if not valid JSON
-        }
-      }
-      const event = new Event({
-        eventType,
-        timestamp: new Date().toISOString(),
-        payload: parsedPayload,
-        traceContext: (() => {
-          const carrier: Record<string, string> = {};
-          propagation.inject(context.active(), carrier);
-          return carrier.traceparent;
-        })(),
-      });
-      await event.save();
-
-      // Publish the event to subscribers
-      pubsub.publish(EVENT_INGESTED, { eventIngested: event });
-
-      return event;
-    },
+    ingestEvent: async (_: unknown, args: IngestEventArgs) => ingestEvent(args),
   },
   Subscription: {
     eventIngested: {

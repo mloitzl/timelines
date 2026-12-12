@@ -1,4 +1,6 @@
-import "./instrumentation";
+if (process.env.BETTERSTACK_SOURCE_TOKEN) {
+  require("./instrumentation");
+}
 import mongoose from "mongoose";
 import { EventProcessor } from "./EventProcessor";
 import { DeviceStateProjection } from "./projections/DeviceStateProjection";

@@ -59,13 +59,16 @@ export class EventProcessor {
 
     this.changeStream.on("error", (error: Error) => {
       console.error("[EventProcessor] Change stream error:", error);
+      if (!this.isRunning) return;
       this.isRunning = false;
-      // Could implement auto-reconnect logic here
+      process.exit(1);
     });
 
     this.changeStream.on("close", () => {
       console.log("[EventProcessor] Change stream closed");
+      if (!this.isRunning) return;
       this.isRunning = false;
+      process.exit(1);
     });
 
     console.log("[EventProcessor] Now watching for events...");
@@ -132,11 +135,11 @@ export class EventProcessor {
   }
 
   async stop(): Promise<void> {
+    this.isRunning = false;
     if (this.changeStream) {
       await this.changeStream.close();
       this.changeStream = null;
     }
-    this.isRunning = false;
     console.log("[EventProcessor] Stopped");
   }
 
