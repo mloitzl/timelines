@@ -47,6 +47,8 @@ jobs:
           push: true
           build-args: |
             VITE_APP_ENV=prod
+            VITE_API_URL=
+            VITE_WS_URL=
           tags: ghcr.io/${{ github.repository_owner }}/timelines-frontend:infra1-${{ github.sha }}
       - name: Publish ARM64 event processor
         uses: docker/build-push-action@v6

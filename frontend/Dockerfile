@@ -23,8 +23,8 @@ COPY frontend/ ./frontend/
 COPY backend/schema.graphql ./frontend/schema.graphql
 
 # Build arguments
-ARG VITE_API_URL
-ARG VITE_WS_URL
+ARG VITE_API_URL=http://localhost:4000/graphql
+ARG VITE_WS_URL=ws://localhost:4000/graphql
 ARG VITE_APP_ENV=dev
 ARG VITE_BACKEND_URL=http://localhost:4000
 ARG VITE_LOGROCKET_APP_ID

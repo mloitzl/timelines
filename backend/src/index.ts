@@ -13,6 +13,7 @@ import { useServer } from "graphql-ws/use/ws";
 import { makeExecutableSchema } from "@graphql-tools/schema";
 import { ingestEvent, resolvers } from "./resolvers";
 import { createIngestRouter } from "./ingest";
+import { createGraphqlRouter } from "./graphql-route";
 import GraphQLJSON from "graphql-type-json";
 import { startDeviceStateWatcher } from "./deviceStateWatcher";
 import { startDehumidifierRunWatcher } from "./dehumidifierRunWatcher";
@@ -51,7 +52,7 @@ async function startServer() {
 
   const app = express();
   const httpServer = createServer(app);
-  const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:5173')
+  const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:5173,http://localhost:3000')
     .split(',')
     .map(s => s.trim());
 
@@ -129,7 +130,7 @@ async function startServer() {
     };
   }));
   app.use(express.json());
-  app.use("/graphql", cors<cors.CorsRequest>(corsOptions), expressMiddleware(server));
+  app.use(createGraphqlRouter(corsOptions, expressMiddleware(server)));
 
   const PORT = 4000;
   httpServer.listen(PORT, () => {

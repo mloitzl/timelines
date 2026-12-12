@@ -22,6 +22,7 @@ test("ingestion requires a token and accepts only valid events", async (t) => {
 
   assert.equal((await request('{"eventType":"TEST"}', "")).status, 401);
   assert.equal((await request('{"eventType":"TEST"}', "Bearer wrong")).status, 401);
+  assert.equal((await request('{"eventType":"TEST"}', "bearer TEST-TOKEN")).status, 401);
   token = undefined;
   assert.equal((await request('{"eventType":"TEST"}')).status, 401);
   token = "test-token";
@@ -35,6 +36,8 @@ test("ingestion requires a token and accepts only valid events", async (t) => {
   assert.equal(response.status, 201);
   assert.deepEqual(await response.json(), { id: "1", eventType: "TEST", payload: { state: "on" } });
   assert.deepEqual(events, [{ eventType: "TEST", payload: { state: "on" } }]);
+  assert.equal((await request('{"eventType":"TEST"}', "bearer test-token")).status, 201);
+  assert.equal((await request('{"eventType":"TEST"}', "BEARER test-token")).status, 201);
 });
 
 test("ingestion shares GraphQL event persistence and publication", async (t) => {

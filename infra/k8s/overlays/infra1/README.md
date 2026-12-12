@@ -31,6 +31,9 @@ are deliberately invalid until the ARM64 images have been published and pinned.
    validate Authentik login, GraphQL HTTP and WebSocket subscriptions, and
    the bearer-token-only `/ingest` route. Ingress isolation is essential:
    the backend itself does not authenticate GraphQL.
+   Also send an unauthenticated raw `POST /graphql/../ingest` (for example,
+   using `curl --path-as-is`) and confirm it cannot execute a GraphQL operation,
+   whether the proxy forwards or normalizes the path.
 
 No Home Assistant changes, historical data migration or old deployment
 cleanup are part of this rollout.

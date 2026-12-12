@@ -15,7 +15,7 @@ export function createIngestRouter(
       return;
     }
     const expected = getToken();
-    const match = /^Bearer ([^\s]+)$/.exec(req.get("authorization") ?? "");
+    const match = /^Bearer ([^\s]+)$/i.exec(req.get("authorization") ?? "");
     const digest = (value: string) => createHash("sha256").update(value).digest();
     if (!expected || !match || !timingSafeEqual(digest(match[1]), digest(expected))) {
       res.status(401).json({ error: "Unauthorized" });
