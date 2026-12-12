@@ -2,6 +2,28 @@
 
 A modern, real-time event processing system with a beautiful device state dashboard. Built with GraphQL, MongoDB Change Streams, React, and TypeScript.
 
+### Machine event ingestion
+
+The backend accepts `POST /ingest` with a JSON object containing `eventType`
+and an optional `payload`. Set the backend's `INGEST_TOKEN` to a high-entropy
+secret and send it as a bearer token. Requests are rejected when the token is
+missing or invalid; the request body is limited to 64 KiB.
+
+```bash
+curl -X POST "$TIMELINES_URL/ingest" \
+  -H "Authorization: Bearer $INGEST_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"eventType":"DEHUMIDIFIER","payload":{"entity_id":"example","to_state":"on"}}'
+```
+
+The token only authorizes this ingestion route. It does not secure `/graphql`:
+deployments must separately protect GraphQL HTTP and WebSocket traffic. Use
+TLS for the ingestion endpoint and store and rotate its token securely.
+
+The event processor exits if its MongoDB change stream fails so an orchestrator
+can restart it. It does not persist a resume token: events arriving while the
+processor is stopped can be missed by projections.
+
 ## ✨ Features
 
 - **🔄 Real-Time Event Processing** - MongoDB Change Streams for instant event processing

@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: timelines-frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: timelines-frontend
+  template:
+    metadata:
+      labels:
+        app: timelines-frontend
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: timelines-ghcr
+      containers:
+        - name: frontend
+          image: ghcr.io/mloitzl/timelines-frontend:infra1-unpublished
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: timelines-frontend
+spec:
+  selector:
+    app: timelines-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

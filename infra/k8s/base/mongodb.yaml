@@ -1,0 +1,163 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: mongodb
+  ports:
+    - name: mongodb
+      port: 27017
+      targetPort: mongodb
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongodb
+spec:
+  serviceName: mongodb
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb
+  template:
+    metadata:
+      labels:
+        app: mongodb
+    spec:
+      automountServiceAccountToken: false
+      initContainers:
+        - name: prepare-keyfile
+          image: mongo:4.4.18@sha256:d23ec07162ca06646a6329c452643f37494af644d045c002a7b41873981c160d
+          command:
+            - sh
+            - -ec
+            - cp /source/keyfile /keyfile/keyfile && chown 999:999 /keyfile/keyfile && chmod 400 /keyfile/keyfile
+          volumeMounts:
+            - name: keyfile-source
+              mountPath: /source
+              readOnly: true
+            - name: keyfile
+              mountPath: /keyfile
+      containers:
+        - name: mongodb
+          image: mongo:4.4.18@sha256:d23ec07162ca06646a6329c452643f37494af644d045c002a7b41873981c160d
+          args: ["--replSet", "rs0", "--bind_ip_all", "--keyFile", "/keyfile/keyfile"]
+          ports:
+            - name: mongodb
+              containerPort: 27017
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: username
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: password
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -ec
+                - |
+                  mongo --quiet --host localhost --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval 'quit(db.isMaster().ismaster ? 0 : 1)'
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+            - name: keyfile
+              mountPath: /keyfile
+              readOnly: true
+      volumes:
+        - name: keyfile-source
+          secret:
+            secretName: timelines-mongodb
+            items:
+              - key: keyfile
+                path: keyfile
+        - name: keyfile
+          emptyDir:
+            medium: Memory
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: longhorn-three-replicas
+        resources:
+          requests:
+            storage: 8Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: mongodb-replica-init
+spec:
+  backoffLimit: 12
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        app: mongodb-replica-init
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: OnFailure
+      containers:
+        - name: init
+          image: mongo:4.4.18@sha256:d23ec07162ca06646a6329c452643f37494af644d045c002a7b41873981c160d
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: username
+            - name: MONGO_INITDB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: password
+          command:
+            - sh
+            - -ec
+            - |
+              host=mongodb-0.mongodb.timelines.svc.cluster.local
+              until mongo --quiet --host "$host" --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval 'quit(db.adminCommand({ping: 1}).ok ? 0 : 1)'; do
+                sleep 5
+              done
+              mongo --quiet --host "$host" --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval '
+                var status = rs.status();
+                if (status.ok !== 1) {
+                  if (status.code !== 94 && status.codeName !== "NotYetInitialized") throw new Error("could not read replica-set status");
+                  var result = rs.initiate({_id: "rs0", members: [{_id: 0, host: "mongodb-0.mongodb.timelines.svc.cluster.local:27017"}]});
+                  if (result.ok !== 1) throw new Error("replica-set initialization failed");
+                }
+                var config = rs.conf();
+                if (config._id !== "rs0" || config.members.length !== 1 ||
+                    config.members[0].host !== "mongodb-0.mongodb.timelines.svc.cluster.local:27017") {
+                  throw new Error("unexpected replica-set configuration");
+                }
+                var primary = false;
+                for (var i = 0; i < 120; i++) {
+                  if (db.isMaster().ismaster) { primary = true; break; }
+                  sleep(1000);
+                }
+                if (!primary) throw new Error("replica-set primary election timed out");
+              '
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi

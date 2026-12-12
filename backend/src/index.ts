@@ -1,4 +1,6 @@
-import "./instrumentation";
+if (process.env.BETTERSTACK_SOURCE_TOKEN) {
+  require("./instrumentation");
+}
 import { ApolloServer } from "@apollo/server";
 import { expressMiddleware } from "@apollo/server/express4";
 import { ApolloServerPluginDrainHttpServer } from "@apollo/server/plugin/drainHttpServer";
@@ -9,7 +11,9 @@ import { createServer } from "http";
 import { WebSocketServer } from "ws";
 import { useServer } from "graphql-ws/use/ws";
 import { makeExecutableSchema } from "@graphql-tools/schema";
-import { resolvers } from "./resolvers";
+import { ingestEvent, resolvers } from "./resolvers";
+import { createIngestRouter } from "./ingest";
+import { createGraphqlRouter } from "./graphql-route";
 import GraphQLJSON from "graphql-type-json";
 import { startDeviceStateWatcher } from "./deviceStateWatcher";
 import { startDehumidifierRunWatcher } from "./dehumidifierRunWatcher";
@@ -48,6 +52,9 @@ async function startServer() {
 
   const app = express();
   const httpServer = createServer(app);
+  const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:5173,http://localhost:3000')
+    .split(',')
+    .map(s => s.trim());
 
   // Create the schema
   const schema = makeExecutableSchema({
@@ -62,6 +69,7 @@ async function startServer() {
   const wsServer = new WebSocketServer({
     server: httpServer,
     path: "/graphql",
+    verifyClient: ({ origin }: { origin: string }) => allowedOrigins.includes(origin),
   });
 
   const serverCleanup = useServer({ schema }, wsServer);
@@ -84,10 +92,6 @@ async function startServer() {
 
   await server.start();
 
-  const allowedOrigins = (process.env.FRONTEND_URL ?? 'http://localhost:5173')
-    .split(',')
-    .map(s => s.trim());
-
   console.log('[CORS] Allowed origins:', allowedOrigins);
 
   const corsOptions: cors.CorsOptions = {
@@ -103,8 +107,30 @@ async function startServer() {
     allowedHeaders: ['content-type', 'traceparent', 'tracestate'],
   };
 
+  app.get("/healthz", (_req, res) => res.sendStatus(200));
+  app.get("/readyz", async (_req, res) => {
+    try {
+      if (mongoose.connection.readyState !== 1 || !mongoose.connection.db) {
+        res.sendStatus(503);
+        return;
+      }
+      const status = await mongoose.connection.db.admin().command({ isMaster: 1 });
+      res.sendStatus(status.setName === "rs0" && status.ismaster ? 200 : 503);
+    } catch {
+      res.sendStatus(503);
+    }
+  });
+  app.use(createIngestRouter(async (input) => {
+    const event = await ingestEvent(input);
+    return {
+      id: event.id,
+      eventType: event.eventType,
+      timestamp: event.timestamp,
+      payload: event.payload,
+    };
+  }));
   app.use(express.json());
-  app.use("/graphql", cors<cors.CorsRequest>(corsOptions), expressMiddleware(server));
+  app.use(createGraphqlRouter(corsOptions, expressMiddleware(server)));
 
   const PORT = 4000;
   httpServer.listen(PORT, () => {
