@@ -19,7 +19,7 @@ spec:
         - name: timelines-ghcr
       containers:
         - name: event-processor
-          image: ghcr.io/mloitzl/timelines-event-processor:infra1-unpublished
+          image: ghcr.io/mloitzl/timelines-event-processor:infra1-16abbbcf0b694a92815ee86e245687a60b25ef4c@sha256:c1de0125916b6bb7372bc8a37ac6830d41395faedb939858408205fb907dff0f
           imagePullPolicy: Always
           env:
             - name: MONGODB_URI

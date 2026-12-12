@@ -19,7 +19,7 @@ spec:
         - name: timelines-ghcr
       containers:
         - name: backend
-          image: ghcr.io/mloitzl/timelines-backend:infra1-unpublished
+          image: ghcr.io/mloitzl/timelines-backend:infra1-16abbbcf0b694a92815ee86e245687a60b25ef4c@sha256:edfba569011f9aa4d36549f3ee411ef3e2fa659a659b33163534fd6102307f07
           imagePullPolicy: Always
           ports:
             - name: http

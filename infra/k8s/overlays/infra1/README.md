@@ -2,15 +2,16 @@
 
 The infra1 overlay deploys TimeLines behind the cluster's Authentik outpost.
 Cloudforge owns the namespace, encrypted Secrets, Authentik blueprint and Flux
-source. The Flux Kustomization is initially suspended; the image references
-are deliberately invalid until the ARM64 images have been published and pinned.
+source. The Flux Kustomization is initially suspended. The application images
+are pinned to ARM64 images published from commit
+`16abbbcf0b694a92815ee86e245687a60b25ef4c`.
 
 ## Prerequisites and rollout
 
-1. Publish the backend, frontend and event-processor ARM64 images with the
-   `Infra1 images` workflow. It tags all three images `infra1-<commit-sha>`.
-   Set the three image tags in the base manifests to the same successfully
-   published commit, preferably using registry digests.
+1. For future updates, publish the backend, frontend and event-processor ARM64
+   images with the `Infra1 images` workflow. It tags all three images
+   `infra1-<commit-sha>`. Update the image references in the base manifests to
+   the same successfully published commit and its registry digests.
 2. Verify that `timelines-ghcr` can pull those images. Cloudforge's infra1
    platform creates it and the encrypted `timelines-mongodb` and
    `timelines-ingestion` Secrets. The pull credential is re-encrypted for
