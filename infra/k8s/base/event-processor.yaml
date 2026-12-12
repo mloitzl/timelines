@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: timelines-event-processor
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: timelines-event-processor
+  template:
+    metadata:
+      labels:
+        app: timelines-event-processor
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: timelines-ghcr
+      containers:
+        - name: event-processor
+          image: ghcr.io/mloitzl/timelines-event-processor:infra1-unpublished
+          imagePullPolicy: Always
+          env:
+            - name: MONGODB_URI
+              value: mongodb://mongodb-0.mongodb.timelines.svc.cluster.local:27017/timelines?authSource=admin&replicaSet=rs0
+            - name: MONGODB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: username
+            - name: MONGODB_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: password
+            - name: APP_ENV
+              value: prod
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi

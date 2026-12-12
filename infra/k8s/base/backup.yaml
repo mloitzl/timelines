@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: timelines-mongodb-dumps
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-three-replicas
+  resources:
+    requests:
+      storage: 8Gi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: timelines-mongodb-dump
+spec:
+  schedule: "0 1 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: timelines-mongodb-dump
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: OnFailure
+          containers:
+            - name: dump
+              image: mongo:4.4.18@sha256:d23ec07162ca06646a6329c452643f37494af644d045c002a7b41873981c160d
+              env:
+                - name: MONGO_INITDB_ROOT_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: timelines-mongodb
+                      key: username
+                - name: MONGO_INITDB_ROOT_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: timelines-mongodb
+                      key: password
+              command:
+                - sh
+                - -ec
+                - |
+                  day=$(date -u +%u)
+                  temporary="/backup/day-${day}.partial"
+                  trap 'rm -f "$temporary"' EXIT
+                  mongodump --host 'rs0/mongodb-0.mongodb.timelines.svc.cluster.local:27017' \
+                    --username "$MONGO_INITDB_ROOT_USERNAME" \
+                    --password "$MONGO_INITDB_ROOT_PASSWORD" \
+                    --authenticationDatabase admin --oplog --gzip --archive="$temporary"
+                  sync
+                  mv -f "$temporary" "/backup/day-${day}.archive.gz"
+                  sync
+              volumeMounts:
+                - name: dumps
+                  mountPath: /backup
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+          volumes:
+            - name: dumps
+              persistentVolumeClaim:
+                claimName: timelines-mongodb-dumps

@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - mongodb.yaml
+  - backend.yaml
+  - frontend.yaml
+  - event-processor.yaml
+  - backup.yaml
+  - mongodb-networkpolicy.yaml
+  - backend-networkpolicy.yaml

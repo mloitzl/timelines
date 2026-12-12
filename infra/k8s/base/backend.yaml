@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: timelines-backend
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: timelines-backend
+  template:
+    metadata:
+      labels:
+        app: timelines-backend
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: timelines-ghcr
+      containers:
+        - name: backend
+          image: ghcr.io/mloitzl/timelines-backend:infra1-unpublished
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 4000
+          env:
+            - name: MONGODB_URI
+              value: mongodb://mongodb-0.mongodb.timelines.svc.cluster.local:27017/timelines?authSource=admin&replicaSet=rs0
+            - name: MONGODB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: username
+            - name: MONGODB_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-mongodb
+                  key: password
+            - name: INGEST_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: timelines-ingestion
+                  key: token
+            - name: APP_ENV
+              value: prod
+            - name: FRONTEND_URL
+              value: https://timelines.loitzl.com
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: timelines-backend
+spec:
+  selector:
+    app: timelines-backend
+  ports:
+    - name: http
+      port: 4000
+      targetPort: http
